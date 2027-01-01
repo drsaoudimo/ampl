@@ -183,6 +183,7 @@ class Lowerer:
         lowerer = Lowerer(self.program, sub_module, functions=self.functions)
         last_expr_value = None
         has_return = False
+        body_stmts = [s for s in stmt.body if s is not None]
         for s in stmt.body:
             if s is None:
                 continue
@@ -194,7 +195,11 @@ class Lowerer:
                 else:
                     lowerer._emit(IRInstr(kind="return", args=[], line=s.line))
             elif isinstance(s, Expr):
+                is_last = (s is body_stmts[-1] if body_stmts else False)
                 last_expr_value = lowerer._lower_expr(s)
+                if not (not has_return and is_last):
+                    if last_expr_value is not None:
+                        lowerer._emit(IRInstr(kind="pop", args=[last_expr_value.name], result=last_expr_value, line=s.line))
             else:
                 lowerer._lower_stmt(s)
         # إذا لم يحتوِ الجسم على استدعاء صريح، نُرجع قيمة التعبير الأخير
