@@ -46,12 +46,6 @@ class Lowerer:
         # جدول دوال مشترك بين كل الـ lowerers (يدعم استدعاءات متداخلة)
         self.functions: dict[str, tuple] = functions if functions is not None else {}
         self.var_counter = 0
-        self.label_counter = 0
-
-    def _new_label(self, base: str) -> str:
-        """اسم تسمية فريد لكل عبارة تحكم (لتفادي تصادم التسميات بين العبارات المتعددة)."""
-        self.label_counter += 1
-        return f"{base}_{self.label_counter}"
 
     def _new_var(self, typ: str = "any") -> IRValue:
         self.var_counter += 1
@@ -69,6 +63,7 @@ class Lowerer:
 
     def _emit_label(self, label: str):
         self.labels[label] = len(self.module.instrs)
+        return label
 
     def _resolve_labels(self):
         for ins in self.module.instrs:
@@ -130,9 +125,11 @@ class Lowerer:
         self._emit(IRInstr(kind="store_var", args=[stmt.name, val.name], result=val, line=stmt.line))
 
     def _lower_if(self, stmt: IfStmt):
-        l_else = self._new_label("L_else")
-        l_end = self._new_label("L_end")
         cond = self._lower_expr(stmt.condition)
+        c = self.var_counter
+        l_else = f"L_else_{c}"
+        l_end = f"L_end_{c}"
+        self.var_counter = c + 2
         self._emit(IRInstr(kind="jump_if_false", args=[l_else, cond.name], result=cond, line=stmt.line))
         self._lower_block(stmt.body)
         self._emit(IRInstr(kind="jump", args=[l_end], line=stmt.line))
@@ -141,8 +138,10 @@ class Lowerer:
         self._emit_label(l_end)
 
     def _lower_while(self, stmt: WhileStmt):
-        l_start = self._new_label("L_while_start")
-        l_end = self._new_label("L_while_end")
+        c = self.var_counter
+        l_start = f"L_ws_{c}"
+        l_end = f"L_we_{c}"
+        self.var_counter = c + 2
         self._emit_label(l_start)
         cond = self._lower_expr(stmt.condition)
         self._emit(IRInstr(kind="jump_if_false", args=[l_end, cond.name], result=cond, line=stmt.line))
@@ -154,8 +153,10 @@ class Lowerer:
         # تهيئة المتغير
         start_val = self._lower_expr(stmt.start)
         self._emit(IRInstr(kind="store_var", args=[stmt.var], result=start_val, line=stmt.line))
-        l_cond = self._new_label("L_for_cond")
-        l_end = self._new_label("L_for_end")
+        c = self.var_counter
+        l_cond = f"L_fc_{c}"
+        l_end = f"L_fe_{c}"
+        self.var_counter = c + 2
         self._emit_label(l_cond)
         # مقارنة: var <= end — يدفع المتغير أولاً ثم النهاية حتى يحسب الـ VM var ≤ end
         var_val = self._new_var("int")
@@ -183,6 +184,7 @@ class Lowerer:
         lowerer = Lowerer(self.program, sub_module, functions=self.functions)
         last_expr_value = None
         has_return = False
+        body_stmts = [s for s in stmt.body if s is not None]
         for s in stmt.body:
             if s is None:
                 continue
@@ -194,7 +196,11 @@ class Lowerer:
                 else:
                     lowerer._emit(IRInstr(kind="return", args=[], line=s.line))
             elif isinstance(s, Expr):
+                is_last = (s is body_stmts[-1] if body_stmts else False)
                 last_expr_value = lowerer._lower_expr(s)
+                if not (not has_return and is_last):
+                    if last_expr_value is not None:
+                        lowerer._emit(IRInstr(kind="pop", args=[last_expr_value.name], result=last_expr_value, line=s.line))
             else:
                 lowerer._lower_stmt(s)
         # إذا لم يحتوِ الجسم على استدعاء صريح، نُرجع قيمة التعبير الأخير

@@ -55,11 +55,6 @@ class VirtualMachine:
     def _track_object(self, obj):
         """تسجيل كائن في مدير الذاكرة وتتبع معرفّه."""
         if isinstance(obj, (list, str)):
-            arena = self.memory.get_arena("heap")
-            needed = self.memory._estimate_size(obj)
-            if arena.offset + needed > len(arena.buffer):
-                new_size = max(len(arena.buffer) * 2, arena.offset + needed)
-                arena.buffer.extend(b"\x00" * (new_size - len(arena.buffer)))
             obj_id = self.memory.alloc_object(obj, arena_name="heap")
             self._obj_ids[id(obj)] = obj_id
 
@@ -169,10 +164,6 @@ class VirtualMachine:
 
     # -- helpers ---------------------------------------------------------------
     def _binop(self, a, b, op: str):
-        if op == "and":
-            return self._to_bool(a) and self._to_bool(b)
-        if op == "or":
-            return self._to_bool(a) or self._to_bool(b)
         # ضمّ النصوص
         if isinstance(a, str) or isinstance(b, str):
             if op == "+":
@@ -196,26 +187,28 @@ class VirtualMachine:
             if b == 0:
                 raise VMError("باقي القسمة على صفر وقت التنفيذ")
             return a % b
+        if op == "and":
+            return self._to_bool(b) and self._to_bool(a)
+        if op == "or":
+            return self._to_bool(b) or self._to_bool(a)
         raise VMError(f"عملية غير مدعومة: {op}")
 
     def _cmp(self, a, b, op: str) -> bool:
-        # مقارنة النصوص (ترتيب معجمي حسب رمز الحرف)
         if isinstance(a, str) or isinstance(b, str):
-            if not (isinstance(a, str) and isinstance(b, str)):
-                return op == "≠"  # نص وغير نص: غير متساويين دائماً
+            sa, sb = str(a), str(b)
             if op == "=":
-                return a == b
+                return sa == sb
             if op == "≠":
-                return a != b
+                return sa != sb
             if op == "<":
-                return a < b
+                return sa < sb
             if op == ">":
-                return a > b
+                return sa > sb
             if op == "≤":
-                return a <= b
+                return sa <= sb
             if op == "≥":
-                return a >= b
-            raise VMError(f"مقارنة غير مدعومة: {op}")
+                return sa >= sb
+            return False
         try:
             a = to_exact(a)
             b = to_exact(b)
@@ -283,12 +276,10 @@ class VirtualMachine:
         saved_vars = self.vars
         saved_instrs = self.instrs
         saved_pc = self.pc
-        saved_stack = self.stack
-        # سياق الدالة (بمكدّس مستقل لمنع تسرب نتائج العبارات الصامتة للمستدعي)
+        # سياق الدالة
         self.instrs = body
         self.pc = 0
         self.vars = {}
-        self.stack = []
         for pname, aval in zip(params_names, args):
             self.vars[pname] = aval
         ret_value = None
@@ -296,24 +287,23 @@ class VirtualMachine:
         try:
             steps = 0
             while self.pc < len(body):
-                if steps > 10_000_000:
+                if steps > 1_000_000:
                     raise VMError(f"تجاوز الحد في الدالة {name}")
                 steps += 1
-                instr = body[self.pc]
-                op = instr[0]
-                arg = instr[1] if len(instr) > 1 else None
-                nargs_i = instr[2] if len(instr) > 2 else 0
+                ins = body[self.pc]
+                op = ins[0]
+                arg = ins[1] if len(ins) > 1 else None
+                nargs = ins[2] if len(ins) > 2 else 0
                 self.pc += 1
                 if op == "RETURN":
                     # القيمة المرجوعة على رأس المكدّس
                     has_ret = True
                     ret_value = self.stack.pop() if self.stack else None
                     break
-                self._dispatch(op, arg, nargs_i)
+                self._dispatch(op, arg, nargs)
         finally:
             self.instrs = saved_instrs
             self.pc = saved_pc
             self.vars = saved_vars
-            self.stack = saved_stack
         if has_ret:
             self.stack.append(ret_value)

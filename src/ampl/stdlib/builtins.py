@@ -56,11 +56,11 @@ BUILTINS: dict[str, tuple] = {
     "ينتهي_بـ": (text_std.ends_with, 2, "هل ينتهي النص بـ..."),
     "يحتوي": (text_std.contains, 2, "هل يحتوي النص على..."),
     "موضع": (text_std.index_of, 2, "موضع أول ظهور"),
+    "رمز_حرف": (text_std.char_code, -1, "رمز الحرف"),
+    "فئة_حرف": (text_std.char_category, -1, "فئة الحرف"),
     "تكرار": (text_std.repeat, 2, "تكرار نص"),
     "إلى_نص": (text_std.to_string, 1, "تحويل إلى نص"),
     "إلى_عدد": (text_std.to_number, 1, "تحويل نص إلى عدد"),
-    "رمز_حرف": (text_std.code_point, 1, "رمز Unicode لحرف واحد"),
-    "فئة_حرف": (text_std.category, 1, "فئة Unicode العامة لحرف واحد"),
 
     # -- المصفوفات والمتجهات --
     "طول_متجه": (array_std.length, 1, "طول المتجه"),
