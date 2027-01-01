@@ -5,20 +5,21 @@ from __future__ import annotations
 from ..mathcore.exact import AmplMathError, Rational, to_exact
 
 
-def _elem(value):
-    """قيمة عنصر المتجه: النصوص والمتجهات المتداخلة والمنطقية تبقى كما هي، والأعداد تُحوّل لشكل دقيق."""
-    if isinstance(value, (str, list, bool)):
-        return value
-    return to_exact(value)
+def _conv(x):
+    """تحويل القيمة إلى الشكل الدقيق إذا كانت رقمية، أو تمريرها كما هي."""
+    if isinstance(x, (list, str, bool)):
+        return x
+    try:
+        return to_exact(x)
+    except AmplMathError:
+        return x
 
 
-def _to_index(index) -> int:
-    """تحويل مؤشر عددي (BigInt/Rational/int) إلى int."""
-    if hasattr(index, "to_int"):
-        return index.to_int()
-    if hasattr(index, "value") and isinstance(index.value, int):
-        return index.value
-    return int(index)
+def _to_index(x):
+    """تحويل قيمة عددية (BigInt/Rational/Decimal/int) إلى int."""
+    if hasattr(x, "to_int"):
+        return x.to_int()
+    return int(x)
 
 
 def length(arr) -> int:
@@ -45,7 +46,7 @@ def set(arr, index: int, value):
         raise AmplMathError("التعيين يتطلب متجهاً أو مصفوفة")
     if idx < 0 or idx >= len(arr):
         raise AmplMathError(f"مؤشر خارج الحدود: {idx} (الطول {len(arr)})")
-    arr[idx] = _elem(value)
+    arr[idx] = _conv(value)
     return arr
 
 
@@ -53,7 +54,7 @@ def push(arr, value):
     """إضافة عنصر إلى نهاية المتجه."""
     if not isinstance(arr, list):
         raise AmplMathError("الإضافة تتطلب متجهاً")
-    arr.append(_elem(value))
+    arr.append(_conv(value))
     return arr
 
 
@@ -70,20 +71,20 @@ def sum_(arr):
         raise AmplMathError("المجموع يتطلب متجهاً")
     total = Rational(0)
     for v in arr:
-        total = total + to_exact(v)
+        total = total + _conv(v)
     return total
 
 
 def min_(arr):
     if not isinstance(arr, list) or not arr:
         raise AmplMathError("الحد الأدنى يتطلب متجهاً غير فارغ")
-    return min(arr, key=lambda v: to_exact(v))
+    return min(arr, key=lambda v: _conv(v))
 
 
 def max_(arr):
     if not isinstance(arr, list) or not arr:
         raise AmplMathError("الحد الأعلى يتطلب متجهاً غير فارغ")
-    return max(arr, key=lambda v: to_exact(v))
+    return max(arr, key=lambda v: _conv(v))
 
 
 def reverse(arr):
@@ -114,7 +115,7 @@ def range_(start, end=None, step=1):
 
 def make_vector(*values):
     """بناء متجه من قيم."""
-    return [_elem(v) for v in values]
+    return [_conv(v) for v in values]
 
 
 def dot(a, b):

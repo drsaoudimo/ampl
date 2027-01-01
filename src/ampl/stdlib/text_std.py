@@ -76,8 +76,37 @@ def index_of(s: str, sub: str) -> int:
     return idx
 
 
+def code_point(s: str) -> int:
+    """رمز Unicode لحرف واحد (-1 إذا لم يكن حرفاً واحداً)."""
+    if not isinstance(s, str) or len(s) != 1:
+        return -1
+    return ord(s)
+
+
+def category(s: str) -> str:
+    """فئة Unicode لحرف واحد (نص فارغ إذا لم يكن حرفاً واحدًا)."""
+    import unicodedata
+    if not isinstance(s, str) or len(s) != 1:
+        return ""
+    return unicodedata.category(s[0])
+
+
+def char_code(s: str, idx: int = 0) -> int:
+    """رمز الحرف (unicode) عند الفهرس المعطى."""
+    return ord(s[int(idx)])
+
+
+def char_category(s: str, idx: int = 0) -> str:
+    """فئة الحرف (كود فئة Unicode: L لحرف، N لرقم، الخ)."""
+    import unicodedata
+    c = s[int(idx)]
+    return unicodedata.category(c)
+
+
 def repeat(s: str, n: int) -> str:
-    return s * _to_index(n)
+    if hasattr(n, "value") and not isinstance(n, int):
+        n = n.value
+    return s * int(n)
 
 
 def to_string(value) -> str:
@@ -105,14 +134,3 @@ def to_number(s: str):
     except ValueError:
         from ..mathcore.exact import AmplMathError
         raise AmplMathError(f"النص '{s}' لا يمكن تحويله إلى عدد")
-
-
-def code_point(ch: str) -> int:
-    """رمز Unicode لحرف واحد (-1 إذا لم يكن النص حرفاً واحداً)."""
-    return ord(ch) if isinstance(ch, str) and len(ch) == 1 else -1
-
-
-def category(ch: str) -> str:
-    """فئة Unicode العامة لحرف واحد (مثل Lo، Nd، Mn)، أو نص فارغ إذا لم يكن حرفاً واحداً."""
-    import unicodedata
-    return unicodedata.category(ch) if isinstance(ch, str) and len(ch) == 1 else ""
