@@ -131,6 +131,8 @@ class VirtualMachine:
             cond = self.stack.pop()
             if not self._to_bool(cond):
                 self.pc = arg
+        elif op == "POP":
+            self.stack.pop()
         elif op == "CALL":
             self._call(arg, nargs)
         elif op == "MAKE_VECTOR":

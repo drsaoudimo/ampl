@@ -114,7 +114,9 @@ class Lowerer:
         elif isinstance(stmt, ForStmt):
             self._lower_for(stmt)
         elif isinstance(stmt, Expr):
-            self._lower_expr(stmt)
+            val = self._lower_expr(stmt)
+            if val is not None:
+                self._emit(IRInstr(kind="pop", args=[val.name], result=val, line=stmt.line))
 
     def _lower_var_decl(self, stmt: VarDecl):
         # إعلان نوع فقط — لا يصدر تعليمات (يُعالج في التحليل الساكن)
